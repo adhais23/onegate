@@ -1,0 +1,1 @@
+{"description":"Desktop shell for the OneGate dashboard — opens the OneGate web UI in an Electron window. Requires the OneGate server to be running first.","devDependencies":{"electron":"^33.0.0"},"license":"MIT","main":"main.js","name":"onegate-desktop","scripts":{"start":"electron ."},"version":"1.0.0"}
