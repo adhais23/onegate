@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OneGate — AI Gateway Dashboard</title>
+<meta name="description" content="OneGate: one key, one address for every AI model. Manage providers, models, usage and free tiers.">
+<meta name="theme-color" content="#4f46e5">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app" class="app" hidden>
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">OG</span>
+      <div>
+        <div class="brand-name">OneGate</div>
+        <div class="brand-sub" id="version-label">AI gateway</div>
+      </div>
+    </div>
+    <nav class="nav" aria-label="Main navigation">
+      <a href="#/overview" class="nav-link" data-route="overview">Overview</a>
+      <a href="#/providers" class="nav-link" data-route="providers">Providers</a>
+      <a href="#/models" class="nav-link" data-route="models">Models</a>
+      <a href="#/usage" class="nav-link" data-route="usage">Usage</a>
+      <a href="#/freetier" class="nav-link" data-route="freetier">Free Tier</a>
+      <a href="#/settings" class="nav-link" data-route="settings">Settings</a>
+      <a href="#/guides" class="nav-link" data-route="guides">Guides</a>
+    </nav>
+    <div class="sidebar-foot">
+      <div class="gateway-url" id="gateway-url-label" title="Gateway URL"></div>
+      <button class="btn btn-ghost btn-small" id="logout-btn" type="button">Sign out</button>
+    </div>
+  </aside>
+
+  <div class="main-wrap">
+    <header class="topbar">
+      <button class="btn btn-ghost menu-btn" id="menu-btn" type="button" aria-label="Toggle navigation">&#9776;</button>
+      <h1 class="page-title" id="page-title">Overview</h1>
+      <span class="health-dot" id="health-dot" title="Gateway status"></span>
+      <span class="health-text" id="health-text">Checking…</span>
+    </header>
+    <main class="content" id="content" aria-live="polite">
+      <!-- Pages render here -->
+    </main>
+    <footer class="footer">
+      OneGate <span id="footer-version"></span> — prices shown are estimates. Your gateway key never leaves this browser except in requests to your own gateway.
+    </footer>
+  </div>
+</div>
+
+<!-- Login overlay -->
+<div id="login-overlay" class="overlay" hidden>
+  <div class="login-card">
+    <div class="brand-mark login-mark" aria-hidden="true">OG</div>
+    <h2>Sign in to OneGate</h2>
+    <p class="muted">Enter your gateway key. It is saved only in this browser and sent with every request to your gateway.</p>
+    <form id="login-form">
+      <label for="login-key">Gateway key</label>
+      <input type="password" id="login-key" autocomplete="current-password" placeholder="og-…" required>
+      <p class="hint">The key is printed in the server console on first start, and stored in <code>data/gateway-key.json</code>.</p>
+      <p class="error-text" id="login-error" hidden>That key was not accepted. Check it and try again.</p>
+      <button class="btn btn-primary btn-block" type="submit">Sign in</button>
+    </form>
+  </div>
+</div>
+
+<!-- Provider add/edit modal -->
+<div id="provider-modal" class="overlay" hidden>
+  <div class="modal">
+    <div class="modal-head">
+      <h2 id="provider-modal-title">Add provider</h2>
+      <button class="btn btn-ghost" id="provider-modal-close" type="button" aria-label="Close">&times;</button>
+    </div>
+    <form id="provider-form">
+      <input type="hidden" id="pf-id">
+      <label for="pf-preset">Preset</label>
+      <select id="pf-preset"></select>
+      <p class="hint">Pick a provider to fill in the name, type and base URL. You can edit any field afterwards.</p>
+
+      <label for="pf-name">Name</label>
+      <input type="text" id="pf-name" required placeholder="e.g. OpenRouter">
+
+      <div class="form-row">
+        <div>
+          <label for="pf-type">Type</label>
+          <select id="pf-type">
+            <option value="openai-compatible">OpenAI-compatible</option>
+            <option value="anthropic">Anthropic</option>
+            <option value="ollama">Ollama (local)</option>
+          </select>
+        </div>
+        <div>
+          <label for="pf-priority">Priority <span class="muted">(lower goes first)</span></label>
+          <input type="number" id="pf-priority" min="1" step="1" value="10">
+        </div>
+      </div>
+
+      <label for="pf-baseurl">Base URL</label>
+      <input type="url" id="pf-baseurl" required placeholder="https://…/v1">
+      <p class="hint">The provider's API address. For Claude Code-style clients the gateway itself is used without <code>/v1</code>; here this is the <em>upstream</em> provider's URL.</p>
+
+      <label for="pf-apikey">Provider API key</label>
+      <input type="password" id="pf-apikey" placeholder="Leave blank to keep the saved key" autocomplete="off">
+      <p class="hint">Stored on the gateway, never shown back to the dashboard. Leave blank when editing to keep the existing key.</p>
+
+      <div class="form-row">
+        <div>
+          <label for="pf-timeout">Timeout (ms)</label>
+          <input type="number" id="pf-timeout" min="1000" step="1000" value="60000">
+        </div>
+        <div>
+          <label for="pf-budget">Monthly budget cap (USD)</label>
+          <input type="number" id="pf-budget" min="0" step="0.01" placeholder="No cap">
+          <p class="hint">When reached, this provider is skipped for the rest of the month.</p>
+        </div>
+      </div>
+
+      <p class="error-text" id="provider-form-error" hidden></p>
+      <div class="modal-actions">
+        <button class="btn btn-primary" type="submit" id="pf-save">Save provider</button>
+        <button class="btn btn-secondary" type="button" id="pf-test">Test connection</button>
+        <button class="btn btn-ghost" type="button" id="pf-cancel">Cancel</button>
+      </div>
+      <p class="hint" id="pf-test-result" hidden></p>
+    </form>
+  </div>
+</div>
+
+<div id="toast-area" class="toast-area" aria-live="polite"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
