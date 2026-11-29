@@ -1,0 +1,6 @@
+# OneGate runtime data — gateway key, providers, usage history.
+# Never commit these: the gateway key is a credential.
+data/
+node_modules/
+*.log
+.env
